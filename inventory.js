@@ -3,7 +3,7 @@
 
   // --bg (first line of CSS) must match the page background so the frame title cuts the border cleanly.
   var FONTS = 'https://fonts.googleapis.com/css2?family=EB+Garamond:wght@600&family=Inter:wght@400;600&display=swap';
-  var ART = 'cards/';
+  var ART = 'https://resopal-proxy.dalek.workers.dev/img/';
   var PAGE = 24;
   var MAX_CARDS = 5000;
   var MAX_SEALED = 1000;
@@ -22,9 +22,9 @@
   var COLOURS = { Red: '#e06a6a', Blue: '#6aa8e0', Green: '#7cc98a', Purple: '#b38be0', Colorless: '#b9bfd0' };
   var COLOUR_ORDER = ['Red', 'Blue', 'Green', 'Purple', 'Colorless'];
   // Lowest to highest. OSR and TSR share a tier, and so do TD and S; the sort uses TIER, the menus use this order.
-  var RARITIES = ['TD', 'S', 'C', 'U', 'R', 'PR', 'RR', 'TSR', 'OSR', 'SR', 'SP', 'SSP', 'TSP', 'SSS'];
-  var TIER = { TD: 0, S: 0, C: 1, U: 2, R: 3, PR: 4, RR: 5, TSR: 6, OSR: 6, SR: 7, SP: 8, SSP: 9, TSP: 10, SSS: 11 };
-  var RARITY_NAMES = { C: 'Common', U: 'Uncommon', R: 'Rare', RR: 'Double Rare', TSR: 'Trial Deck Super Rare', SR: 'Super Rare', OSR: 'OSR', SP: 'SP', SSP: 'SSP', TSP: 'TSP', SSS: 'SSS' };
+  var RARITIES = ['TD', 'TDR', 'S', 'C', 'U', 'R', 'PR', 'RR', 'TSR', 'OSR', 'SR', 'SP', 'SSP', 'TSP', 'SSS'];
+  var TIER = { TDR:3, TD: 0, S: 0, C: 1, U: 2, R: 3, PR: 4, RR: 5, TSR: 6, OSR: 6, SR: 7, SP: 8, SSP: 9, TSP: 10, SSS: 11 };
+  var RARITY_NAMES = { TD:'Trial Deck', TDR:'Trial Deck Rare', PR:'Promo', S:'Special', C: 'Common', U: 'Uncommon', R: 'Rare', RR: 'Double Rare', TSR: 'Trial Deck Super Rare', SR: 'Super Rare', OSR: 'OSR', SP: 'SP', SSP: 'SSP', TSP: 'TSP', SSS: 'SSS' };
   var KINDS = { box: 'Booster box', deck: 'Trial deck', pack: 'Booster pack', promo: 'Promo pack' };
   var KIND_ORDER = ['box', 'deck', 'pack', 'promo'];
   var SEALED_SORTS = [
@@ -39,6 +39,7 @@
   ];
   var SORTS = [
     ['rarity', 'Rarity (highest first)'],
+    ['ascending', 'Rarity (lowest first)'],
     ['code', 'Card number'],
     ['name', 'Name A to Z'],
     ['colour', 'Color'],
@@ -201,7 +202,7 @@
         stores.push({ store: s.store, cents: s.cents, url: url });
       }
     }
-    stores.sort(function (a, b) { return ORDER.indexOf(a.store) - ORDER.indexOf(b.store); });
+    stores.sort(function (a, b) { return a.cents - b.cents || ORDER.indexOf(a.store) - ORDER.indexOf(b.store); });
     return stores;
   }
 
@@ -257,6 +258,7 @@
       var dash = c.code.indexOf('-');
       out.push({
         code: c.code,
+        count: Number.isSafeInteger(c.count) && c.count > 0 ? c.count : 0,
         key: norm(c.code),
         num: dash >= 0 ? norm(c.code.slice(dash + 1)) : '',
         name: name,
@@ -281,121 +283,6 @@
   function rarityRank(r) { return !r ? -2 : Object.prototype.hasOwnProperty.call(TIER, r) ? TIER[r] : -1; }
 
 
-  // Fade in like the rest of the page: "On Visible", Fade In, 1 s long after a 1 s delay, once.
-  // Nothing is hidden when the reader asks for reduced motion or the browser cannot watch for visibility.
-  function fadeIn(root) {
-    try {
-      if (!window.IntersectionObserver || !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      root.classList.add('tpci-fade');
-      var io = new IntersectionObserver(function (entries) {
-        for (var i = 0; i < entries.length; i++) {
-          if (entries[i].isIntersecting) { root.classList.add('tpci-seen'); io.disconnect(); return; }
-        }
-      }, { rootMargin: '0px 0px -12% 0px' });
-      io.observe(root);
-    } catch (e) { root.classList.remove('tpci-fade'); }
-  }
-
-  // From 737 px screen width (above phone size) the list lines up with the row that holds the Marketplaces embed: from the left
-  // edge of that row's content to the right edge of what sits beside it (a logo for example). Without the
-  // Marketplaces embed, below that width, or on any failure, the natural layout of its own column stays.
-  var FIT_PROPS = ['width', 'maxWidth', 'position', 'left', 'margin'];
-  var MEDIA = { img: 1, svg: 1, video: 1, canvas: 1, picture: 1, iframe: 1 };
-  function unfit(root) {
-    for (var i = 0; i < FIT_PROPS.length; i++) {
-      if (root.style[FIT_PROPS[i]]) root.style[FIT_PROPS[i]] = '';
-    }
-  }
-  function setStyle(root, k, v) { if (root.style[k] !== v) root.style[k] = v; }
-  function rendered(el) {
-    var r = el.getBoundingClientRect();
-    if (!(r.width > 1 && r.height > 1)) return null;
-    var cs = window.getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed' || cs.position === 'absolute') return null;
-    return r;
-  }
-  function hasText(el) {
-    for (var c = el.firstChild; c; c = c.nextSibling) {
-      if (c.nodeType === 3 && /\S/.test(c.nodeValue)) return true;
-    }
-    return false;
-  }
-  function addRect(box, r) {
-    if (!(r.width > 0 && r.height > 0)) return;
-    if (!box) return { l: r.left, r: r.right };
-    return { l: Math.min(box.l, r.left), r: Math.max(box.r, r.right) };
-  }
-  // Left and right edge of what a block really shows: pictures, text and the Marketplaces embed.
-  function contentBox(child, ref) {
-    var box = null, tag = child.tagName.toLowerCase();
-    if (MEDIA[tag] || child === ref) return addRect(null, child.getBoundingClientRect());
-    var all = child.getElementsByTagName('*');
-    for (var i = 0; i < all.length; i++) {
-      var el = all[i], t = el.tagName.toLowerCase();
-      if (t === 'script' || t === 'style') continue;
-      if (el !== ref && ref.contains(el)) continue;
-      if (MEDIA[t] || el === ref || hasText(el)) box = addRect(box, el.getBoundingClientRect()) || box;
-    }
-    return box || addRect(null, child.getBoundingClientRect());
-  }
-  function fit(root) {
-    try {
-      var doc = document.documentElement;
-      if (window.innerWidth < 737) { unfit(root); return; }
-      var pageW = doc.clientWidth;
-      var ref = document.getElementById('tpc-markets');
-      if (!ref) { unfit(root); return; }
-      // The row is the first block above the embed that has something rendered beside the branch holding it.
-      var row = null, child = ref, n = ref.parentElement;
-      while (n && n !== document.body && n !== doc && !row) {
-        var cr = child.getBoundingClientRect();
-        for (var k = n.firstElementChild; k; k = k.nextElementSibling) {
-          if (k === child) continue;
-          var r = rendered(k);
-          if (r && (r.left >= cr.right - 1 || r.right <= cr.left + 1) && r.top < cr.bottom && cr.top < r.bottom) { row = n; break; }
-        }
-        child = n; n = n.parentElement;
-      }
-      var lo, hi;
-      if (row) {
-        var box = null;
-        for (var j = row.firstElementChild; j; j = j.nextElementSibling) {
-          if (!rendered(j)) continue;
-          var b = contentBox(j, ref);
-          if (b) box = box ? { l: Math.min(box.l, b.l), r: Math.max(box.r, b.r) } : b;
-        }
-        if (!box) { unfit(root); return; }
-        lo = box.l; hi = box.r;
-      } else {
-        var rr = ref.getBoundingClientRect();
-        lo = rr.left; hi = rr.right;
-      }
-      lo = Math.max(lo, 16); hi = Math.min(hi, pageW - 16);
-      var left = Math.round(lo + (window.pageXOffset || 0)), width = Math.round(hi - lo);
-      if (width < 320) { unfit(root); return; }
-      setStyle(root, 'maxWidth', 'none'); setStyle(root, 'margin', '0');
-      setStyle(root, 'position', 'relative'); setStyle(root, 'width', width + 'px');
-      setStyle(root, 'left', '0px');
-      var cur = root.getBoundingClientRect().left + (window.pageXOffset || 0);
-      setStyle(root, 'left', Math.round(left - cur) + 'px');
-    } catch (e) { try { unfit(root); } catch (e2) {} }
-  }
-  function watchFit(root) {
-    var queued = false;
-    function run() {
-      if (queued) return;
-      queued = true;
-      var go = function () { queued = false; fit(root); };
-      if (window.requestAnimationFrame) window.requestAnimationFrame(go); else setTimeout(go, 16);
-    }
-    try {
-      fit(root);
-      window.addEventListener('resize', run);
-      window.addEventListener('load', run);
-      if (window.ResizeObserver) new ResizeObserver(run).observe(document.documentElement);
-    } catch (e) {}
-  }
-
   function mount() {
     if (!document.getElementById('tpc-fonts')) {
       var l = document.createElement('link');
@@ -419,8 +306,7 @@
     root.setAttribute('data-tpci', '1');
     var SRC = root.getAttribute('data-src') || (script && script.getAttribute('data-src')) || '';
     root.className = 'tpci';
-    fadeIn(root);
-    watchFit(root);
+
 
     var frame = el('section', 'tpci-fr');
     frame.setAttribute('aria-labelledby', 'tpci-h');
@@ -433,10 +319,10 @@
     root.appendChild(frame);
 
     var cards = [], sealedItems = [];
-    var shown = 0, current = [], curStore = '';
+    var curStore = '';
     var q, colour, set, store, rarity, sort, count, clear, grid, box;
     var sealedRender = null, sealedDone = false;
-    var sGrid = null, sCur = [], sShown = 0, sStore = '', sBox = null;
+    var sGrid = null, sStore = '', sBox = null;
 
     function sel(label, first) {
       var n = el('select'); n.setAttribute('aria-label', label);
@@ -475,9 +361,11 @@
     function sorter(mode, st) {
       return function (a, b) {
         var r = 0;
-        if (mode === 'name') r = cmpText(a.name, b.name);
+        if (mode === 'qty') r = b.count - a.count;
+        else if (mode === 'name') r = cmpText(a.name, b.name);
         else if (mode === 'colour') r = (a.colour ? COLOUR_ORDER.indexOf(a.colour) : 9) - (b.colour ? COLOUR_ORDER.indexOf(b.colour) : 9);
         else if (mode === 'set') r = (a.set ? 0 : 1) - (b.set ? 0 : 1) || cmpText(a.set, b.set);
+        else if (mode === 'ascending') r = rarityRank(a.rarity) - rarityRank(b.rarity);
         else if (mode === 'rarity') r = rarityRank(b.rarity) - rarityRank(a.rarity);
         else if (mode === 'store') r = cheapStore(a, st) - cheapStore(b, st);
         else if (mode === 'high') r = priceOf(b, st) - priceOf(a, st);
@@ -489,8 +377,15 @@
     function artImg(code, lazy) {
       var img = el('img'); img.decoding = 'async'; img.alt = '';
       if (lazy) img.loading = 'lazy';
-      img.onerror = function () { img.remove(); };
-      img.src = ART + encodeURIComponent(code) + '.png';
+      const file = encodeURIComponent(code) + '.png';
+      const sources = [ART + file + '?src=official', 'cards/' + file, 'cafe.png'];
+      if (!code.startsWith('E')) sources.unshift(ART + 'E' + file + '?src=official');
+      img.onerror = () => {
+        if (sources.length === 1) img.alt = 'Artwork unavailable';
+        if (sources.length) img.src = sources.shift();
+        else img.remove();
+      };
+      img.src = sources.shift();
       return img;
     }
     function sealedImg(c, lazy) {
@@ -513,17 +408,24 @@
       rc.title = RARITY_NAMES[c.rarity] || c.rarity;
       return rc;
     }
+    function destination(x) {
+      const path = new URL(x.url).pathname;
+      if (path.includes('/inventory')) return ' · Store';
+      if (/^\/(cards|product)\//.test(path)) return ' · Product';
+      return '';
+    }
     function buyLinks(c, st) {
       var by = el('div', 'tpci-by');
       var stores = c.stores.slice();
-      if (st) stores.sort(function (a, b) { return (b.store === st) - (a.store === st); });
+      if (st) stores = stores.filter(x => x.store === st);
       stores.forEach(function (x) {
         var a = el('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.setAttribute('aria-label', 'Buy ' + c.name + ' on ' + STORES[x.store][0] + ' for ' + money(x.cents));
+        a.setAttribute('aria-label', 'Buy ' + c.name + ' on ' + STORES[x.store][0] + ' for ' + money(x.cents) + destination(x));
         var lo = el('span', 'tpci-lo');
         lo.setAttribute('aria-hidden', 'true');
         lo.innerHTML = LOGOS[x.store]; // constant logo markup from this file, never data
         a.appendChild(lo);
+        if (destination(x)) a.append(el('small', null, destination(x).slice(3)));
         a.appendChild(el('span', 'tpci-pr', money(x.cents)));
         by.appendChild(a);
       });
@@ -547,17 +449,17 @@
       if (c.rarity) cd.appendChild(rarityChip(c));
       info.appendChild(cd);
       info.appendChild(el('p', 'tpci-nm', c.name));
-      var meta = [c.colour, c.set].filter(Boolean).join(' \u00b7 ');
+      var meta = [c.colour, c.count + ' in stock', (st ? '' : 'From ') + money(priceOf(c, st))].filter(Boolean).join(' \u00b7 ');
       if (meta) info.appendChild(el('span', 'tpci-mt', meta));
       return info;
     }
 
     function tile(c, st) {
       var t = el('article', 'tpci-t');
-      t.tabIndex = 0; t.setAttribute('role', 'button');
-      t.setAttribute('aria-haspopup', 'dialog');
-      t.setAttribute('aria-label', 'Enlarge ' + c.name + ', ' + (c.sealed ? (c.grams != null ? gramsText(c.grams) : KINDS[c.kind]) : c.code));
-      t.appendChild(artBox(c, true)); t.appendChild(cardInfo(c, st)); t.appendChild(buyLinks(c, st));
+      const zoomButton = el('button','enlarge');
+      zoomButton.setAttribute('aria-haspopup', 'dialog');
+      zoomButton.setAttribute('aria-label', 'Enlarge ' + c.name + ', ' + (c.sealed ? (c.grams != null ? gramsText(c.grams) : KINDS[c.kind]) : c.code));
+      zoomButton.append(artBox(c, true)); t.append(zoomButton); t.appendChild(cardInfo(c, st)); t.appendChild(buyLinks(c, st));
       t.__c = c;
       return t;
     }
@@ -609,20 +511,30 @@
       var t = n.closest('.tpci-t');
       var inSealed = !!(t && sGrid && sGrid.contains(t));
       if (!t || !t.__c || (!inSealed && !grid.contains(t))) return;
-      if (e.type === 'keydown') {
-        if (n !== t || (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar')) return;
-        e.preventDefault();
-      }
-      openZoom(t.__c, t, inSealed ? sStore : curStore);
+      openZoom(t.__c, t.querySelector('.enlarge'), inSealed ? sStore : curStore);
     }
 
-    // The list scrolls inside its own box; the next cards are added as the reader nears the bottom.
-    function fill() {
-      var guard = 0;
-      do {
-        current.slice(shown, shown + PAGE).forEach(function (c) { grid.appendChild(tile(c, curStore)); });
-        shown = Math.min(current.length, shown + PAGE);
-      } while (shown < current.length && box.scrollHeight - box.scrollTop - box.clientHeight < 600 && ++guard < 50);
+    function paginate(container, items, platform) {
+      if (container.observer) container.observer.disconnect();
+      container.replaceChildren();
+      let next = 0;
+      const more = el('button','pill more','Show more');
+      function appendPage() {
+        const batch = items.slice(next, next + PAGE);
+        next += batch.length;
+        more.remove();
+        container.append(...batch.map(item => tile(item, platform)));
+        if (next < items.length) container.append(more);
+        else if (container.observer) container.observer.disconnect();
+      }
+      more.onclick = appendPage;
+      appendPage();
+      if (next < items.length && window.IntersectionObserver) {
+        container.observer = new IntersectionObserver(entries => {
+          if (entries.some(entry => entry.isIntersecting) && more.isConnected) appendPage();
+        }, {rootMargin:'600px'});
+        container.observer.observe(more);
+      }
     }
 
     function render() {
@@ -630,13 +542,13 @@
       var ntext = norm(text);
       var tokens = text.split(/\s+/).filter(Boolean).map(function (t) { return norm(t) || t; });
       var col = colour.value, se = set.value, st = store.value, ra = rarity.value;
-      var list = cards.filter(function (c) { return matches(c, text, ntext, tokens, col, st, ra, se); });
+      var list = cards.filter(function (c) { return (!deckCodes || deckCodes.has(c.code)) && matches(c, text, ntext, tokens, col, st, ra, se); });
       list.sort(sorter(sort.value, st));
       count.textContent = list.length + ' of ' + cards.length + ' cards';
-      clear.className = 'tpci-clr' + (text || col || se || st || ra ? '' : ' tpci-hide');
-      while (grid.firstChild) grid.removeChild(grid.firstChild);
-      current = list; curStore = st; shown = 0; box.scrollTop = 0;
-      fill();
+      cardsPane.querySelector('.deck button:last-child').textContent = deckCodes ? 'Show all cards' : 'Show matching cards';
+      clear.className = 'tpci-clr' + (deckCodes || sort.selectedIndex || text || col || se || st || ra ? '' : ' tpci-hide');
+      curStore = st;
+      paginate(grid, list, st);
       box.className = 'tpci-sc' + (list.length ? '' : ' tpci-hide');
       msg.className = 'tpci-msg' + (list.length ? ' tpci-hide' : '');
       msg.textContent = 'No card matches. Clear the search to see everything.';
@@ -660,14 +572,14 @@
     // Cards and sealed product share one frame; the reader switches between them. With only one of them in stock there are no tabs.
     function buildTabs() {
       var tabs = el('div', 'tpci-tabs');
-      tabCards = el('button', 'tpci-tab', 'Cards (' + cards.length + ')'); tabCards.type = 'button';
-      tabSealed = el('button', 'tpci-tab', 'Sealed product (' + sealedItems.length + ')'); tabSealed.type = 'button';
+      tabCards = el('button', 'tpci-tab', 'Singles (' + cards.length + ')'); tabCards.type = 'button';
+      tabSealed = el('button', 'tpci-tab', 'Sealed (' + sealedItems.length + ')'); tabSealed.type = 'button';
       tabs.appendChild(tabCards); tabs.appendChild(tabSealed);
       frame.insertBefore(tabs, cardsPane);
       var pick = function (sealedOn) {
         closeZoom();
-        cardsPane.className = 'tpci-pane' + (sealedOn ? ' tpci-hide' : '');
-        sealedPane.className = 'tpci-pane' + (sealedOn ? '' : ' tpci-hide');
+        cardsPane.classList.toggle('tpci-hide', sealedOn);
+        sealedPane.classList.toggle('tpci-hide', !sealedOn);
         tabCards.setAttribute('aria-pressed', sealedOn ? 'false' : 'true');
         tabSealed.setAttribute('aria-pressed', sealedOn ? 'true' : 'false');
         heading.textContent = sealedOn ? 'Sealed product in stock' : 'Cards in stock';
@@ -678,6 +590,81 @@
       pick(false);
     }
 
+    let deckCodes = null;
+    function viewSwitch(bar, pane) {
+      const toggle = el('button', 'pill', 'List view');
+      toggle.onclick = () => {
+        const compact = pane.classList.toggle('compact');
+        toggle.textContent = compact ? 'Grid view' : 'List view';
+      };
+      bar.append(toggle);
+    }
+
+    function deckChecker() {
+      const panel = el('details', 'deck');
+      panel.innerHTML = `<summary>Check a deck list</summary>
+        <p>Paste one quantity and card code per line. Deck builder groups rarity variants. Collector matches exact codes.</p>
+        <textarea rows="4" maxlength="16000" aria-label="Deck list" placeholder="4 BP01-001&#10;2 BP01-030SR"></textarea>
+        <select aria-label="Matching mode"><option value="base">Deck builder</option><option value="exact">Collector</option></select>
+        <button class="pill">Check availability</button><button class="pill">Clear deck</button>
+        <output aria-live="polite"></output><button class="pill" hidden>Show matching cards</button>`;
+      const [check, clearDeck, only] = panel.querySelectorAll('button');
+      const input = panel.querySelector('textarea'), mode = panel.querySelector('select');
+      const output = panel.querySelector('output');
+      let matches;
+      function invalidate() {
+        output.replaceChildren();
+        only.hidden = true;
+        if (deckCodes) { deckCodes = null; render(); }
+      }
+      input.oninput = mode.onchange = invalidate;
+      clearDeck.onclick = () => { input.value = ''; invalidate(); input.focus(); };
+      only.onclick = () => {
+        if (deckCodes) deckCodes = null;
+        else { clear.click(); deckCodes = matches; }
+        render();
+        grid.scrollIntoView({block:'start'});
+      };
+      check.onclick = () => {
+        invalidate();
+        matches = new Set();
+        const key = code => mode.value === 'exact' ? code : code.replace(/(-\d+)[A-Z]+$/, '$1');
+        const wanted = new Map(), invalid = [];
+        for (const line of input.value.toUpperCase().split(/\r?\n/)) {
+          if (!line.trim()) continue;
+          const m = line.trim().match(/^(?:([1-9]\d{0,3})\s*X?\s+)?([A-Z][A-Z0-9]*-\d+[A-Z]*)$/);
+          if (!m) { invalid.push(line); continue; }
+          const id = key(m[2]);
+          wanted.set(id, (wanted.get(id) || 0) + Number(m[1] || 1));
+        }
+        let total = 0, found = 0, cost = 0;
+        for (const [id, qty] of wanted) {
+          total += qty;
+          let remaining = qty;
+          const row = el('div');
+          const options = cards.filter(c => key(c.code) === id).sort(sorter('low',''));
+          for (const c of options) {
+            matches.add(c.code);
+            const take = Math.min(remaining, c.count);
+            remaining -= take;
+            cost += take * priceOf(c,'');
+            const links = el('div', null, c.code + ' · ' + c.name + ' · ' + c.count + ' in stock ');
+            for (const x of c.stores) {
+              const a = el('a', null, STORES[x.store][0] + ' ' + money(x.cents) + destination(x) + ' ↗');
+              a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; links.append(a);
+            }
+            row.append(links);
+          }
+          found += qty - remaining;
+          row.prepend(el('strong', null, id + ' · ' + (qty - remaining) + ' of ' + qty + (remaining ? ' · ' + remaining + ' unavailable' : ' available')));
+          output.append(row);
+        }
+        output.prepend(el('p', null, total ? found + ' of ' + total + ' copies · Estimated lowest subtotal ' + money(cost) + ' before shipping and tax. Confirm quantities on each platform.' : 'Enter a quantity and code, such as 4 BP01-001.'));
+        if (invalid.length) output.append(el('p', null, 'Unrecognised lines · ' + invalid.join(', ')));
+        only.hidden = !matches.size;
+      };
+      cardsPane.append(panel);
+    }
     function buildCards() {
       cardsPane = el('div', 'tpci-pane');
       var ct = el('div', 'tpci-ct');
@@ -703,13 +690,14 @@
       var gd = el('ul', 'tpci-gd');
       var key = el('li', 'tpci-gk', 'Rarity guide'); gd.appendChild(key);
       var chip = function (r) { return el('span', 'tpci-r tpci-r-' + r, r); };
-      known.filter(function (r) { return RARITY_NAMES[r] && RARITY_NAMES[r] !== r; }).forEach(function (r) {
-        var li = el('li'); li.appendChild(chip(r)); li.appendChild(document.createTextNode(RARITY_NAMES[r])); gd.appendChild(li);
+      known.concat(other).filter(r => RARITY_NAMES[r] !== r).forEach(function (r) {
+        var li = el('li'); li.appendChild(chip(r)); li.appendChild(document.createTextNode(RARITY_NAMES[r] || 'Other')); gd.appendChild(li);
       });
       var par = known.filter(function (r) { return RARITY_NAMES[r] === r; });
       if (par.length) { var pl = el('li'); par.forEach(function (r) { pl.appendChild(chip(r)); }); pl.appendChild(document.createTextNode('Parallel chase cards')); gd.appendChild(pl); }
       sort = sel('Sort by');
       SORTS.forEach(function (x) { opt(sort, x[0], 'Sort: ' + x[1]); });
+      opt(sort, 'qty', 'Most copies');
       [q, colour, set, store, rarity, sort].forEach(function (n) { ct.appendChild(n); });
 
       var bar = el('div', 'tpci-bar');
@@ -719,9 +707,12 @@
       grid = el('div', 'tpci-gr');
       box = el('div', 'tpci-sc'); box.tabIndex = 0; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Cards in stock');
       box.appendChild(grid);
-      grid.addEventListener('click', onTile); grid.addEventListener('keydown', onTile);
+      grid.addEventListener('click', onTile);
 
-      if (gd.children.length > 1) cardsPane.appendChild(gd);
+      deckChecker();
+      viewSwitch(bar, cardsPane);
+      cardsPane.appendChild(gd);
+      cardsPane.append(el('p', 'tpci-st', 'USD per copy before shipping and tax. Store and Product links may require selecting ThePalCafe.'));
       cardsPane.appendChild(ct); cardsPane.appendChild(bar); cardsPane.appendChild(box); cardsPane.appendChild(msg);
       cardsPane.appendChild(el('p', 'tpci-fn', 'Prices differ between stores mostly because each platform has its own fees and shipping costs. Please use whichever platform you are comfortable with!'));
       frame.appendChild(cardsPane);
@@ -730,10 +721,9 @@
       q.addEventListener('input', reset);
       [colour, set, store, rarity, sort].forEach(function (n) { n.addEventListener('change', reset); });
       clear.addEventListener('click', function () {
-        q.value = ''; colour.value = ''; set.value = ''; store.value = ''; rarity.value = '';
+        deckCodes = null; sort.selectedIndex = 0; q.value = ''; colour.value = ''; set.value = ''; store.value = ''; rarity.value = '';
         reset(); q.focus();
       });
-      box.addEventListener('scroll', function () { if (shown < current.length) fill(); });
       render();
     }
 
@@ -790,11 +780,11 @@
       var bar = el('div', 'tpci-bar');
       scount = el('span', null, ''); scount.setAttribute('aria-live', 'polite');
       sclear = el('button', 'tpci-clr', 'Clear filters'); sclear.type = 'button';
-      bar.appendChild(scount); bar.appendChild(sclear);
+      bar.appendChild(scount); bar.appendChild(sclear); viewSwitch(bar, sealedPane);
       sGrid = el('div', 'tpci-gr');
       sBox = el('div', 'tpci-sc'); sBox.tabIndex = 0; sBox.setAttribute('role', 'region'); sBox.setAttribute('aria-label', 'Sealed product in stock');
       sBox.appendChild(sGrid);
-      sGrid.addEventListener('click', onTile); sGrid.addEventListener('keydown', onTile);
+      sGrid.addEventListener('click', onTile);
       smsg = el('p', 'tpci-msg tpci-hide', 'No sealed product matches. Clear the filters to see everything.');
       smsg.setAttribute('role', 'status');
       sealedPane.appendChild(ct); sealedPane.appendChild(bar); sealedPane.appendChild(sBox); sealedPane.appendChild(smsg);
@@ -802,13 +792,6 @@
       if (cards.length) sealedPane.className = 'tpci-pane tpci-hide';
       frame.appendChild(sealedPane);
 
-      function sFill() {
-        var guard = 0;
-        do {
-          sCur.slice(sShown, sShown + PAGE).forEach(function (c) { sGrid.appendChild(tile(c, sStore)); });
-          sShown = Math.min(sCur.length, sShown + PAGE);
-        } while (sShown < sCur.length && sBox.scrollHeight - sBox.scrollTop - sBox.clientHeight < 600 && ++guard < 50);
-      }
       function sRender() {
         var text = sq.value.trim().toLowerCase();
         var tokens = text.split(/\s+/).filter(Boolean);
@@ -826,20 +809,18 @@
         });
         list.sort(sealedSorter(ssort.value, st));
         scount.textContent = list.length + ' of ' + sealedItems.length + ' sealed products';
-        sclear.className = 'tpci-clr' + (text || se || ty || st || wv ? '' : ' tpci-hide');
-        while (sGrid.firstChild) sGrid.removeChild(sGrid.firstChild);
-        sCur = list; sStore = st; sShown = 0; sBox.scrollTop = 0;
-        sFill();
+        sclear.className = 'tpci-clr' + (text || se || ty || st || wv || ssort.selectedIndex ? '' : ' tpci-hide');
+        sStore = st;
+        paginate(sGrid, list, st);
         sBox.className = 'tpci-sc' + (list.length ? '' : ' tpci-hide');
         smsg.className = 'tpci-msg' + (list.length ? ' tpci-hide' : '');
       }
       sq.addEventListener('input', sRender);
       [sset, stype, sweight, sstore, ssort].forEach(function (n) { if (n) n.addEventListener('change', sRender); });
       sclear.addEventListener('click', function () {
-        sq.value = ''; sset.value = ''; stype.value = ''; if (sweight) sweight.value = ''; sstore.value = '';
+        ssort.selectedIndex = 0; sq.value = ''; sset.value = ''; stype.value = ''; if (sweight) sweight.value = ''; sstore.value = '';
         sRender(); sq.focus();
       });
-      sBox.addEventListener('scroll', function () { if (sShown < sCur.length) sFill(); });
       // The tab is built when first shown, so a hidden pane never builds its tiles.
       sealedRender = sRender;
       if (!cards.length) sRender();
@@ -854,7 +835,10 @@
       try { window.tpcStock = detail; window.dispatchEvent(new CustomEvent('tpc-stock', { detail: detail })); } catch (e) { /* older browser: the tiles keep their fixed chips */ }
     }
 
-    function fail() { msg.className = 'tpci-msg'; msg.textContent = 'The card list could not be loaded. Please try again later.'; }
+    function fail() { msg.className = 'tpci-msg'; msg.textContent = 'Could not load inventory. ';
+      const retry = el('button','pill','Retry');
+      retry.onclick = () => { msg.textContent = 'Loading inventory…'; load(true); };
+      msg.append(retry); }
 
     function load(again) {
       if (!srcOk(SRC)) { fail(); return; }
