@@ -603,7 +603,8 @@
     function deckChecker() {
       const panel = el('details', 'deck');
       panel.innerHTML = `<summary>Check a deck list</summary>
-        <p>Paste one quantity and card code per line. Deck builder groups rarity variants. Collector matches exact codes.</p>
+        <p>Supports Palify deck formats*</p>
+        <p>* Paste your deck with or without its title. Use one card per line, like 4x Chillet – Dragon Whisperer [BP01-025] or 4 BP01-025. Deck builder groups rarity variants. Collector matches exact codes.</p>
         <textarea rows="4" maxlength="16000" aria-label="Deck list" placeholder="4 BP01-001&#10;2 BP01-030SR"></textarea>
         <select aria-label="Matching mode"><option value="base">Deck builder</option><option value="exact">Collector</option></select>
         <button class="pill">Check availability</button><button class="pill">Clear deck</button>
@@ -630,12 +631,21 @@
         matches = new Set();
         const key = code => mode.value === 'exact' ? code : code.replace(/(-\d+)[A-Z]+$/, '$1');
         const wanted = new Map(), invalid = [];
-        for (const line of input.value.toUpperCase().split(/\r?\n/)) {
-          if (!line.trim()) continue;
-          const m = line.trim().match(/^(?:([1-9]\d{0,3})\s*X?\s+)?([A-Z][A-Z0-9]*-\d+[A-Z]*)$/);
-          if (!m) { invalid.push(line); continue; }
-          const id = key(m[2]);
-          wanted.set(id, (wanted.get(id) || 0) + Number(m[1] || 1));
+        const lines = input.value.split(/\r?\n/).map(line => line.trim().replace(/\\$/, '').trim()).filter(Boolean);
+        for (const [index, line] of lines.entries()) {
+          if (/^\\?#/.test(line)) continue;
+          const qty = line.match(/^([1-9]\d{0,3})(?:\s*[x×])?\s+/i);
+          const card = line.slice(qty ? qty[0].length : 0).toUpperCase();
+          const code = card.match(/^[A-Z][A-Z0-9]*-\d+[A-Z]*$/)?.[0]
+            || (qty && card.match(/\[([A-Z][A-Z0-9]*-\d+[A-Z]*)\]$/)?.[1]);
+          if (!code) {
+            // A plain title is optional. Keep reporting malformed card rows.
+            if (index === 0 && lines.length > 1 && !/^\d+\s*[x×]|\[|[a-z]\d+-/i.test(line)) continue;
+            invalid.push(line);
+            continue;
+          }
+          const id = key(code);
+          wanted.set(id, (wanted.get(id) || 0) + Number(qty?.[1] || 1));
         }
         let total = 0, found = 0, cost = 0;
         for (const [id, qty] of wanted) {
