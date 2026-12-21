@@ -38,8 +38,6 @@ body .tpci-pr{margin-left:auto}
 .deck textarea{display:block;width:100%;margin:12px 0}
 .deck button,.deck select{margin:4px 6px 4px 0}
 .deck output{display:block;overflow-wrap:anywhere}
-.deck output>div{padding:10px 0;border-top:1px solid #51422b}
-.deck output a{display:inline-block;margin:4px 12px 4px 0}
 #work .compact .tpci-gr{grid-template-columns:1fr}
 @media(min-width:760px){
 #work .compact .tpci-t{grid-template-columns:54px 1fr 2fr;align-items:center;padding:10px}
@@ -68,3 +66,24 @@ main>section>div{width:100%}
 #work .tpci-st{line-height:1.4}
 #work .tpci-art img{object-fit:contain}
 @media(prefers-reduced-motion:no-preference){.tpci-t,.tpci-md{animation:appear .2s ease-out}@keyframes appear{from{opacity:.35;transform:translateY(4px)}}}
+.deck small{display:block;color:#cdbda1;margin-bottom:10px}
+.deck .apply{background:#d6b66e;color:#21170a}
+.deck-summary:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:16px 6%;padding:20px 24px;margin-bottom:18px;border:1px solid #8c703e;border-radius:15px;background:linear-gradient(115deg,#352917,#1d1811 75%);scroll-margin-top:16px}
+.deck-summary:focus{outline:none}
+.deck-summary small,.deck-summary span{display:block}
+.deck-summary small{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:#e2bf75;font-weight:600}
+.deck-summary strong{display:block;font:600 32px/1.25 'EB Garamond',Georgia,serif}
+.deck-summary span{font-size:12px;color:#d1c4ac}
+.deck-summary nav{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.deck-summary nav button:first-child{background:#d7b875;color:#21170a}
+.deck-active .tpci-gd,.deck-active>.tpci-st{display:none}
+.deck-tag{display:inline-block;margin-top:8px;padding:4px 9px;border-radius:6px;background:#373021;color:#f0d495;font:600 12px/1.4 Inter,sans-serif}
+#work .deck-active:not(.compact) .tpci-gr{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+#work .deck-active:not(.compact) .tpci-t{grid-template-columns:38% minmax(0,1fr)}
+@media(max-width:720px){
+.deck-summary:not([hidden]){padding:14px;gap:12px;justify-content:space-between}
+.deck-summary strong{font-size:23px}
+.deck-summary small{font-size:10px;letter-spacing:.04em}
+.deck-summary nav{margin:0;width:100%}
+.deck-summary nav button{flex:auto;padding:10px;font-size:13px}
+}

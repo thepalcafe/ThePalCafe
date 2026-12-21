@@ -460,6 +460,11 @@
       zoomButton.setAttribute('aria-haspopup', 'dialog');
       zoomButton.setAttribute('aria-label', 'Enlarge ' + c.name + ', ' + (c.sealed ? (c.grams != null ? gramsText(c.grams) : KINDS[c.kind]) : c.code));
       zoomButton.append(artBox(c, true)); t.append(zoomButton); t.appendChild(cardInfo(c, st)); t.appendChild(buyLinks(c, st));
+      if (deck && !c.sealed) {
+        const qty = deck.wanted.get(deck.key(c.code));
+        const take = deck.allocation.get(c.code);
+        t.querySelector('.tpci-in').append(el('span', 'deck-tag', take ? take + ' of ' + qty + ' requested' : 'Alternate printing'));
+      }
       t.__c = c;
       return t;
     }
@@ -542,16 +547,16 @@
       var ntext = norm(text);
       var tokens = text.split(/\s+/).filter(Boolean).map(function (t) { return norm(t) || t; });
       var col = colour.value, se = set.value, st = store.value, ra = rarity.value;
-      var list = cards.filter(function (c) { return (!deckCodes || deckCodes.has(c.code)) && matches(c, text, ntext, tokens, col, st, ra, se); });
+      var list = cards.filter(function (c) { return (!deck || (c.count > 0 && deck.wanted.has(deck.key(c.code)))) && matches(c, text, ntext, tokens, col, st, ra, se); });
       list.sort(sorter(sort.value, st));
-      count.textContent = list.length + ' of ' + cards.length + ' cards';
-      cardsPane.querySelector('.deck button:last-child').textContent = deckCodes ? 'Show all cards' : 'Show matching cards';
-      clear.className = 'tpci-clr' + (deckCodes || sort.selectedIndex || text || col || se || st || ra ? '' : ' tpci-hide');
+      if (deck) deck.update(list, st);
+      count.textContent = deck ? list.length + (list.length === 1 ? ' matching card' : ' matching cards') : list.length + ' of ' + cards.length + ' cards';
+      clear.className = 'tpci-clr' + (sort.selectedIndex || text || col || se || st || ra ? '' : ' tpci-hide');
       curStore = st;
       paginate(grid, list, st);
       box.className = 'tpci-sc' + (list.length ? '' : ' tpci-hide');
       msg.className = 'tpci-msg' + (list.length ? ' tpci-hide' : '');
-      msg.textContent = 'No card matches. Clear the search to see everything.';
+      msg.textContent = deck ? (clear.classList.contains('tpci-hide') ? 'No cards from this deck are in stock right now.' : 'No deck matches with these filters. Try clearing the filters.') : 'No card matches. Clear the search to see everything.';
     }
 
     var cardsPane = null, sealedPane = null, tabCards = null, tabSealed = null, heading = h;
@@ -590,7 +595,7 @@
       pick(false);
     }
 
-    let deckCodes = null;
+    let deck = null;
     function viewSwitch(bar, pane) {
       const toggle = el('button', 'pill', 'List view');
       toggle.onclick = () => {
@@ -603,32 +608,35 @@
     function deckChecker() {
       const panel = el('details', 'deck');
       panel.innerHTML = `<summary>Check a deck list</summary>
-        <p>Supports Palify deck formats*</p>
-        <p>* Paste your deck with or without its title. Use one card per line, like 4x Chillet – Dragon Whisperer [BP01-025] or 4 BP01-025. Deck builder groups rarity variants. Collector matches exact codes.</p>
-        <textarea rows="4" maxlength="16000" aria-label="Deck list" placeholder="4 BP01-001&#10;2 BP01-030SR"></textarea>
+        <p>Supports Palify deck formats* &nbsp; · &nbsp; Deck builder groups rarity variants. Collector matches exact codes.</p>
+        <textarea rows="4" maxlength="16000" aria-label="Deck list" placeholder="4x Chillet – Dragon Whisperer [BP01-025]&#10;2 BP01-030SR"></textarea>
+        <small>* Paste one card per line, with or without a deck title.</small>
         <select aria-label="Matching mode"><option value="base">Deck builder</option><option value="exact">Collector</option></select>
-        <button class="pill">Check availability</button><button class="pill">Clear deck</button>
-        <output aria-live="polite"></output><button class="pill" hidden>Show matching cards</button>`;
-      const [check, clearDeck, only] = panel.querySelectorAll('button');
+        <button class="pill apply">Check availability</button><button class="pill">Clear deck</button>
+        <output aria-live="polite"></output>`;
+      const [check, clearDeck] = panel.querySelectorAll('button');
       const input = panel.querySelector('textarea'), mode = panel.querySelector('select');
       const output = panel.querySelector('output');
-      let matches;
-      function invalidate() {
-        output.replaceChildren();
-        only.hidden = true;
-        if (deckCodes) { deckCodes = null; render(); }
+      const summary = el('div', 'deck-summary');
+      summary.hidden = true;
+      summary.tabIndex = -1;
+      summary.innerHTML = `<div aria-live="polite"><small>Deck matches</small><strong></strong><span></span></div>
+        <div><small>Estimated subtotal</small><strong></strong><span>Before shipping and tax</span></div>
+        <nav><button class="pill">Edit deck</button><button class="pill">Show all cards</button></nav>`;
+      const [edit, all] = summary.querySelectorAll('button');
+      const [copies, subtotal] = summary.querySelectorAll('strong');
+      function leaveDeck() {
+        deck = null;
+        summary.hidden = true;
+        panel.hidden = false;
+        cardsPane.classList.remove('deck-active');
+        clear.click();
       }
-      input.oninput = mode.onchange = invalidate;
-      clearDeck.onclick = () => { input.value = ''; invalidate(); input.focus(); };
-      only.onclick = () => {
-        if (deckCodes) deckCodes = null;
-        else { clear.click(); deckCodes = matches; }
-        render();
-        grid.scrollIntoView({block:'start'});
-      };
+      edit.onclick = () => { leaveDeck(); panel.open = true; input.focus(); };
+      all.onclick = () => { leaveDeck(); panel.querySelector('summary').focus(); };
+      input.oninput = () => { output.textContent = ''; };
+      clearDeck.onclick = () => { input.value = ''; output.textContent = ''; input.focus(); };
       check.onclick = () => {
-        invalidate();
-        matches = new Set();
         const key = code => mode.value === 'exact' ? code : code.replace(/(-\d+)[A-Z]+$/, '$1');
         const wanted = new Map(), invalid = [];
         const lines = input.value.split(/\r?\n/).map(line => line.trim().replace(/\\$/, '').trim()).filter(Boolean);
@@ -647,33 +655,42 @@
           const id = key(code);
           wanted.set(id, (wanted.get(id) || 0) + Number(qty?.[1] || 1));
         }
-        let total = 0, found = 0, cost = 0;
-        for (const [id, qty] of wanted) {
-          total += qty;
-          let remaining = qty;
-          const row = el('div');
-          const options = cards.filter(c => key(c.code) === id).sort(sorter('low',''));
-          for (const c of options) {
-            matches.add(c.code);
-            const take = Math.min(remaining, c.count);
-            remaining -= take;
-            cost += take * priceOf(c,'');
-            const links = el('div', null, c.code + ' · ' + c.name + ' · ' + c.count + ' in stock ');
-            for (const x of c.stores) {
-              const a = el('a', null, STORES[x.store][0] + ' ' + money(x.cents) + destination(x) + ' ↗');
-              a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; links.append(a);
-            }
-            row.append(links);
-          }
-          found += qty - remaining;
-          row.prepend(el('strong', null, id + ' · ' + (qty - remaining) + ' of ' + qty + (remaining ? ' · ' + remaining + ' unavailable' : ' available')));
-          output.append(row);
+        if (!wanted.size) {
+          output.textContent = 'Enter a card code and quantity, for example 4 BP01-025.';
+          return;
         }
-        output.prepend(el('p', null, total ? found + ' of ' + total + ' copies · Estimated lowest subtotal ' + money(cost) + ' before shipping and tax. Confirm quantities on each platform.' : 'Enter a quantity and code, such as 4 BP01-001.'));
-        if (invalid.length) output.append(el('p', null, 'Unrecognised lines · ' + invalid.join(', ')));
-        only.hidden = !matches.size;
+        const total = [...wanted.values()].reduce((sum, qty) => sum + qty, 0);
+        const allocation = new Map();
+        function update(list, platform) {
+          const remaining = new Map(wanted);
+          let found = 0, cost = 0;
+          allocation.clear();
+          // Share each requested quantity across printings, cheapest first.
+          for (const c of list.slice().sort(sorter('low', platform))) {
+            const id = key(c.code);
+            const take = Math.min(remaining.get(id), c.count);
+            allocation.set(c.code, take);
+            remaining.set(id, remaining.get(id) - take);
+            found += take;
+            cost += take * priceOf(c, platform);
+          }
+          copies.textContent = found + ' of ' + total + ' copies';
+          copies.nextElementSibling.textContent = (platform ? STORES[platform][0] : 'All stores') +
+            (invalid.length ? ' · ' + invalid.length + ' skipped line' + (invalid.length === 1 ? '' : 's') : '');
+          subtotal.textContent = money(cost);
+        }
+        output.textContent = '';
+        deck = {wanted, key, allocation, update};
+        panel.open = false;
+        panel.hidden = true;
+        summary.hidden = false;
+        if (cardsPane.classList.contains('compact')) cardsPane.querySelector('.tpci-bar .pill').click();
+        cardsPane.classList.add('deck-active');
+        clear.click();
+        summary.focus({preventScroll:true});
+        summary.scrollIntoView({block:'start'});
       };
-      cardsPane.append(panel);
+      cardsPane.append(panel, summary);
     }
     function buildCards() {
       cardsPane = el('div', 'tpci-pane');
@@ -731,7 +748,7 @@
       q.addEventListener('input', reset);
       [colour, set, store, rarity, sort].forEach(function (n) { n.addEventListener('change', reset); });
       clear.addEventListener('click', function () {
-        deckCodes = null; sort.selectedIndex = 0; q.value = ''; colour.value = ''; set.value = ''; store.value = ''; rarity.value = '';
+        sort.selectedIndex = 0; q.value = ''; colour.value = ''; set.value = ''; store.value = ''; rarity.value = '';
         reset(); q.focus();
       });
       render();
