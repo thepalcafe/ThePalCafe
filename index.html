@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Shop ThePalCafe’s Palworld TCG inventory and compare listings across five marketplaces.">
+  <meta name="referrer" content="no-referrer">
+  <title>ThePalCafe</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="markets.js"></script>
+  <script defer src="inventory.js"></script>
+</head>
+<body>
+  <header>ThePalCafe</header>
+  <main>
+    <section>
+      <div>
+        <h1>Welcome to the cafe!</h1>
+        <p>Just a dude who likes Palworld TCG and has bulk to sell. I hope my listings help complete your master sets or decks!</p>
+        <div id="tpc-markets"></div>
+        <a class="browse" href="#work">↓ &nbsp; See all available cards!</a>
+      </div>
+      <img src="cafe.png" alt="" width="1280" height="1280">
+    </section>
+    <div id="work">
+      <div id="tpc-inventory" data-src="https://n8n.bakalabs.dev/webhook/palcafe-card-list"></div>
+    </div>
+    <noscript>Enable JavaScript to see marketplace listings and available cards.</noscript>
+  </main>
+  <footer>For inquiries, contact us on the platform you ordered from or email
+    <a href="mailto:thepalcafe@darkermail.me">thepalcafe@darkermail.me</a>.<br>
+    Please include your order number for a quicker response.
+  </footer>
+</body>
+</html>

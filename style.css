@@ -1,0 +1,21 @@
+body { margin:0; background:#14110c; color:#efe7d6; font:16px/1.65 Inter,sans-serif }
+header,footer { text-align:center; padding:24px; background:#121111 }
+header,h1 { font:600 2rem/1.1 "EB Garamond",Georgia,serif; color:#c9a961 }
+header { border-bottom:1px solid #57472c }
+section { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); align-items:center; gap:4%; margin:5vw auto; width:92%; max-width:1480px }
+section > div { min-width:0 }
+section > img { width:100%; height:auto }
+h1 { font-size:clamp(2.3rem,4vw,4.6rem); margin:0 }
+section p { max-width:65ch; margin:1rem 0 2rem }
+a { color:#e3c893 }
+.browse { display:inline-block; margin-top:24px; padding:12px 24px; border-radius:5px; color:#14110c; background:#c9a961; font-weight:600; text-decoration:none }
+.browse:hover { background:#e3c893 }
+#work { border-top:1px solid #57472c; padding:56px 4% }
+footer { font-size:.9rem; color:#c3b8a2 }
+@media(max-width:850px) {
+  section { display:flex; flex-direction:column-reverse; text-align:center; margin:24px auto 40px }
+  section > img { width:150px; margin-bottom:18px }
+  section > div { width:100% }
+  section p { margin-inline:auto }
+}
+@media(prefers-reduced-motion:no-preference) { html { scroll-behavior:smooth } }
