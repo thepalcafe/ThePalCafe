@@ -427,7 +427,22 @@
         a.appendChild(lo);
         if (destination(x)) a.append(el('small', null, destination(x).slice(3)));
         a.appendChild(el('span', 'tpci-pr', money(x.cents)));
-        by.appendChild(a);
+        if (c.sealed || !c.count) { by.append(a); return; }
+        const pair = el('div','buy-pair');
+        const add = el('button','plus','+');
+        const label = 'Add ' + c.code + ' to ' + STORES[x.store][0] + ' basket';
+        add.disabled = reserved(c) >= c.count;
+        add.title = add.disabled ? 'All copies are already in baskets' : label;
+        add.setAttribute('aria-label',label);
+        add.onclick = () => {
+          closeZoom();
+          const bag = bags.get(x.store);
+          if (reserved(c) < c.count) bag.set(c,(bag.get(c)||0)+1);
+          saveBags();
+          review(x.store);
+        };
+        pair.append(a,add);
+        by.append(pair);
       });
       return by;
     }
@@ -512,7 +527,7 @@
     function onTile(e) {
       var n = e.target;
       if (!n || !n.closest) return;
-      if (n.closest('a')) return;
+      if (n.closest('a,.plus')) return;
       var t = n.closest('.tpci-t');
       var inSealed = !!(t && sGrid && sGrid.contains(t));
       if (!t || !t.__c || (!inSealed && !grid.contains(t))) return;
@@ -550,6 +565,7 @@
       var list = cards.filter(function (c) { return (!deck || (c.count > 0 && deck.wanted.has(deck.key(c.code)))) && matches(c, text, ntext, tokens, col, st, ra, se); });
       list.sort(sorter(sort.value, st));
       if (deck) deck.update(list, st);
+      showShops(list, st);
       count.textContent = deck ? list.length + (list.length === 1 ? ' matching card' : ' matching cards') : list.length + ' of ' + cards.length + ' cards';
       clear.className = 'tpci-clr' + (sort.selectedIndex || text || col || se || st || ra ? '' : ' tpci-hide');
       curStore = st;
@@ -603,6 +619,156 @@
         toggle.textContent = compact ? 'Grid view' : 'List view';
       };
       bar.append(toggle);
+    }
+
+    // Store only card codes and quantities. Rebuild prices and links from the current feed.
+    const bags = new Map(ORDER.map(id => [id, new Map()]));
+    const bagKey = 'thepalcafe.singles.v1';
+    const shops = el('div', 'shops');
+    const dialog = el('dialog', 'basket');
+    let storageWarning = false;
+    const listing = (card, id) => card.stores.find(x => x.store === id);
+    const reserved = card => ORDER.reduce((n,id) => n + (bags.get(id).get(card) || 0), 0);
+
+    function restoreBags() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(bagKey) || '{}');
+        for (const id of ORDER) for (const c of cards) {
+          const qty = saved[id]?.[c.code];
+          if (listing(c,id) && Number.isSafeInteger(qty) && qty > 0 && c.count > reserved(c))
+            bags.get(id).set(c, Math.min(qty, c.count - reserved(c)));
+        }
+      } catch { storageWarning = true; }
+    }
+
+    function saveBags() {
+      try {
+        const data = {};
+        for (const [id,bag] of bags)
+          data[id] = Object.fromEntries([...bag].map(([c,n]) => [c.code,n]));
+        localStorage.setItem(bagKey, JSON.stringify(data));
+      } catch { storageWarning = true; }
+      render();
+    }
+
+    function totals(id, bag) {
+      let copies = 0, cents = 0;
+      for (const [c,n] of bag) {
+        copies += n;
+        cents += listing(c,id).cents * n;
+      }
+      return copies + (copies === 1 ? ' copy' : ' copies') + ' · ' + money(cents);
+    }
+
+    function deckOffer(id, list) {
+      const offer = new Map(), need = new Map(deck.wanted);
+      for (const bag of bags.values()) for (const [c,n] of bag) {
+        const key = deck.key(c.code);
+        if (need.has(key)) need.set(key, Math.max(0,need.get(key)-n));
+      }
+      for (const c of list.filter(c => listing(c,id)).sort(sorter('low',id))) {
+        const key = deck.key(c.code);
+        const n = Math.min(need.get(key), c.count - reserved(c));
+        if (n > 0) {
+          offer.set(c,n);
+          need.set(key,need.get(key)-n);
+        }
+      }
+      return offer;
+    }
+
+    function showShops(list, filter) {
+      shops.replaceChildren();
+      const note = el('div','shop-note', deck ?
+        'Add remaining matches by store. Copies already in any basket count toward your deck.' :
+        'Use + beside a price to save a single to that store’s basket.');
+      note.append(el('small',null,'Local baskets only. Each marketplace handles its own shipping, taxes and checkout.'));
+      shops.append(note);
+      const offers = ORDER.map(id => ({id, offer:deck ? deckOffer(id,list) : null}));
+      if (deck) offers.sort((a,b) => {
+        const size = o => [...o.offer.values()].reduce((sum,n) => sum+n,0);
+        const cost = o => [...o.offer].reduce((sum,[c,n]) => sum + listing(c,o.id).cents*n,0);
+        return size(b)-size(a) || cost(a)-cost(b);
+      });
+      for (const {id,offer} of offers) {
+        const bag = bags.get(id);
+        if (filter && filter !== id && !bag.size) continue;
+        if (deck && !offer.size && !bag.size) continue;
+        const block = el('div','shop');
+        const open = el('button','shop-open');
+        open.append(el('strong',null,STORES[id][0]),el('span',null,bag.size ? totals(id,bag) + ' ›' : 'View basket ›'));
+        open.onclick = () => review(id);
+        block.append(open);
+        if (offer?.size) {
+          const add = el('button','shop-add','Add all · ' + totals(id,offer));
+          add.setAttribute('aria-label',add.textContent + ' to ' + STORES[id][0]);
+          add.onclick = () => {
+            for (const [c,n] of offer) bag.set(c,(bag.get(c)||0)+n);
+            saveBags();
+            review(id);
+          };
+          block.append(add);
+        }
+        shops.append(block);
+      }
+    }
+
+    function review(id) {
+
+      const bag = bags.get(id), name = STORES[id][0];
+      dialog.replaceChildren();
+      const close = el('button','pill','Close');
+      close.onclick = () => dialog.close();
+      const heading = el('h2',null,name + ' basket');
+      heading.id = 'basket-title';
+      dialog.setAttribute('aria-labelledby',heading.id);
+      dialog.append(close,heading,el('p',null,'Open each link and add the shown quantity on ' + name + '. Select ThePalCafe as the seller. Shipping and tax are calculated there.'));
+      if (storageWarning) dialog.append(el('p',null,'Browser storage unavailable. Changes may be lost on reload.'));
+      const lines = [];
+      for (const [c,n] of bag) {
+        const x = listing(c,id);
+        const row = el('div','basket-row');
+        const link = el('a',null,c.name + ' ↗');
+        link.href = x.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        const details = el('div');
+        details.append(link,el('small',null,c.code + ' · ' + money(x.cents) + ' each' + destination(x)));
+        lines.push(n + 'x ' + c.name + ' [' + c.code + '] ' + money(x.cents) + ' each ' + x.url);
+        const controls = el('div','stepper');
+        for (const delta of [-1,1]) {
+          const button = el('button','pill',delta < 0 ? '−' : '+');
+          button.setAttribute('aria-label',(delta < 0 ? 'Decrease ' : 'Increase ') + c.code);
+          button.disabled = delta > 0 && reserved(c) >= c.count;
+          button.onclick = () => {
+            if (n+delta) bag.set(c,n+delta); else bag.delete(c);
+            const top = dialog.scrollTop;
+            saveBags(); review(id);
+            dialog.scrollTop = top;
+            (Array.from(dialog.querySelectorAll('button')).find(b => !b.disabled && b.ariaLabel === button.ariaLabel) || close).focus({preventScroll:true});
+          };
+          controls.append(button);
+          if (delta < 0) controls.append(el('span',null,String(n)));
+        }
+        row.append(details,controls,el('strong',null,money(n*x.cents)));
+        dialog.append(row);
+      }
+      if (!bag.size) dialog.append(el('p',null,'This basket is empty.'));
+      else {
+        const subtotal = el('h3',null,'Subtotal · ' + totals(id,bag));
+        subtotal.setAttribute('aria-live','polite');
+        const copy = el('button','pill','Copy shopping list');
+        copy.onclick = async () => {
+          const text = [name + ' · ThePalCafe',...lines,subtotal.textContent].join('\n');
+          try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; }
+          catch {
+            const area = el('textarea'); area.value = text; area.readOnly = true;
+            dialog.append(area); area.select();
+          }
+        };
+        const empty = el('button','pill','Clear basket');
+        empty.onclick = () => { bag.clear(); saveBags(); review(id); close.focus(); };
+        dialog.append(subtotal,copy,empty);
+      }
+      if (!dialog.open) dialog.showModal();
     }
 
     function deckChecker() {
@@ -677,6 +843,7 @@
           copies.textContent = found + ' of ' + total + ' copies';
           copies.nextElementSibling.textContent = (platform ? STORES[platform][0] : 'All stores') +
             (invalid.length ? ' · ' + invalid.length + ' skipped line' + (invalid.length === 1 ? '' : 's') : '');
+          subtotal.parentElement.hidden = !platform;
           subtotal.textContent = money(cost);
         }
         output.textContent = '';
@@ -736,7 +903,10 @@
       box.appendChild(grid);
       grid.addEventListener('click', onTile);
 
+      restoreBags();
+      document.body.append(dialog);
       deckChecker();
+      cardsPane.append(shops);
       viewSwitch(bar, cardsPane);
       cardsPane.appendChild(gd);
       cardsPane.append(el('p', 'tpci-st', 'USD per copy before shipping and tax. Store and Product links may require selecting ThePalCafe.'));
