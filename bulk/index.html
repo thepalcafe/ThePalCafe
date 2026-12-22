@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Request a quote for Palworld cards.">
+  <meta name="referrer" content="no-referrer">
+  <title>Sell your bulk | ThePalCafe</title>
+  <link rel="icon" href="../icon.png">
+  <link rel="stylesheet" href="../style.css?v=6">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="stylesheet" href="../site.css">
+  <script defer src="../site.js"></script>
+</head>
+<body>
+  <header><div class="top">
+    <a class="brand" href="../"><img src="../icon.png" alt="">ThePalCafe</a>
+    <nav aria-label="Main"><a href="../#work">Inventory</a><a href="../supplies/">Supplies</a><a href="#socials">Socials</a></nav>
+  </div></header>
+  <main class="page">
+  <div class="intro"><div><span class="label">Palworld TCG / By request</span>
+    <h1>Sell your bulk</h1>
+    <p>Have extra cards after a box opening? Tell me what you have and I’ll review the lot before you ship.</p></div>
+    <img src="../cafe.png" alt="" width="1280" height="1280">
+  </div>
+  <aside>Wait for an agreed price and shipping instructions before sending cards. Counts and condition are subject to verification.</aside>
+  <noscript>Please enable JavaScript to prepare a request.</noscript>
+  <form id="lot">
+    <div class="panel">
+      <span class="label">01 / Your cards</span><h2>Count each card once</h2>
+      <p>Enter mixed cards in the first row. Only use the other rows for cards you’ve separated.</p>
+      <div id="counts"></div>
+      <div class="total" aria-live="polite"><strong id="number">0 cards</strong><span id="estimate">Quote on review</span></div>
+    </div>
+    <div class="panel">
+      <span class="label">02 / Lot details</span><h2>About the collection</h2>
+      <label>Language<input name="language" required maxlength="60" placeholder="English, Japanese or mixed"></label>
+      <label>Condition<select name="condition" required><option value="">Choose condition</option><option>Near mint</option><option>Lightly played</option><option>Played or damaged</option><option>Mixed or unsure</option></select></label>
+      <label>Shipping from<input name="region" required maxlength="70" placeholder="State or region and country only"></label>
+      <label>Asking price in USD (optional)<input type="number" name="asking" min="0" max="1000000" step=".01" placeholder="Open to offers"></label>
+      <label>Sets, duplicates and standout cards (optional)<textarea name="notes" maxlength="500" rows="3"></textarea></label>
+      <button class="gold">Review request →</button> <button type="reset">Reset</button>
+    </div>
+  </form>
+  <div class="panel" id="review" hidden>
+    <span class="label">03 / Review</span><h2>Your request</h2>
+    <textarea id="message" aria-label="Request message" rows="12"></textarea>
+    <p>Nothing is sent automatically. Attach an overview photo and close-ups in your email. Leave out payment details and your street address.</p>
+    <a class="gold" id="draft">Open email draft ↗</a> <button id="copy">Copy request</button>
+  </div>
+</main>
+<script src="bulk.js"></script>
+  <div id="socials">
+    <span class="label">Socials &amp; shops</span>
+    <h2>Find ThePalCafe</h2>
+    <nav aria-label="Store profiles"></nav>
+  </div>
+  <footer>For inquiries, contact us on the platform you ordered from or email
+    <a href="mailto:thepalcafe@darkermail.me">thepalcafe@darkermail.me</a>.<br>
+    Please include your order number for a quicker response.
+  </footer>
+</body>
+</html>

@@ -6,13 +6,18 @@
   <meta name="description" content="Shop ThePalCafe’s Palworld TCG inventory and compare listings across five marketplaces.">
   <meta name="referrer" content="no-referrer">
   <title>ThePalCafe</title>
-  <link rel="icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="icon" href="./icon.png">
+  <link rel="stylesheet" href="./style.css?v=6">
+  <link rel="stylesheet" href="./site.css">
+  <script defer src="./site.js"></script>
   <script defer src="markets.js?v=2"></script>
   <script defer src="inventory.js?v=6"></script>
 </head>
 <body>
-  <header>ThePalCafe</header>
+  <header><div class="top">
+    <a class="brand" href="./"><img src="./icon.png" alt="">ThePalCafe</a>
+    <nav aria-label="Main"><a href="./#work">Inventory</a><a href="./supplies/">Supplies</a><a href="#socials">Socials</a></nav>
+  </div></header>
   <main>
     <section>
       <div>
@@ -28,6 +33,11 @@
     </div>
     <noscript>Enable JavaScript to see marketplace listings and available cards.</noscript>
   </main>
+  <div id="socials">
+    <span class="label">Socials &amp; shops</span>
+    <h2>Find ThePalCafe</h2>
+    <nav aria-label="Store profiles"></nav>
+  </div>
   <footer>For inquiries, contact us on the platform you ordered from or email
     <a href="mailto:thepalcafe@darkermail.me">thepalcafe@darkermail.me</a>.<br>
     Please include your order number for a quicker response.
