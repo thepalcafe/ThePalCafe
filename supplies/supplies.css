@@ -13,5 +13,3 @@
   .gear{display:flex;flex-wrap:wrap;justify-content:center}
   .gear article{width:calc((100% - 32px)/3)}
 }
-.pack{height:clamp(200px,20vw,260px);display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse,#453421,#181309);color:#dfbb76;outline:1px solid #745830;outline-offset:-12px;text-transform:uppercase;letter-spacing:.12em;font-size:12px}
-.pack b{font:600 clamp(36px,4vw,56px) 'EB Garamond',serif;letter-spacing:-.03em}
