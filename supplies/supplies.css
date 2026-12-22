@@ -1,0 +1,17 @@
+.gear article[hidden]{display:none}
+.gear article{padding:0;overflow:hidden;transition:border-color .2s}
+.gear article:hover,.gear article:focus-within{border-color:#e5bd70}
+.gear article>a{display:flex;flex-direction:column;width:100%;height:100%;margin:0;text-decoration:none;color:#efe7d6}
+.gear article>a:focus-visible{outline-offset:-4px}
+.gear img{background:white;display:block;object-fit:contain;width:100%;height:clamp(200px,20vw,260px);padding:14px}
+.gear .info{display:flex;flex-direction:column;flex:1;padding:22px;width:100%}
+.gear h2{font-size:28px}
+.gear p{font-size:15px}
+.gear .action{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:16px;border-top:1px solid #594729;font-size:14px;color:#e4c281}
+.gear .action small{margin:0;color:#cbbda4}
+@media(min-width:851px){
+  .gear{display:flex;flex-wrap:wrap;justify-content:center}
+  .gear article{width:calc((100% - 32px)/3)}
+}
+.pack{height:clamp(200px,20vw,260px);display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse,#453421,#181309);color:#dfbb76;outline:1px solid #745830;outline-offset:-12px;text-transform:uppercase;letter-spacing:.12em;font-size:12px}
+.pack b{font:600 clamp(36px,4vw,56px) 'EB Garamond',serif;letter-spacing:-.03em}
