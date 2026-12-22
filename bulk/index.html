@@ -27,14 +27,15 @@
   <noscript>Please enable JavaScript to prepare a request.</noscript>
   <form id="lot">
     <div class="panel">
-      <span class="label">01 / Your cards</span><h2>Count each card once</h2>
-      <p>Enter mixed cards in the first row. Only use the other rows for cards you’ve separated.</p>
+      <span class="label">01 / Your cards</span><h2>Bulk calculator</h2>
+      <p>Count each card once. Use the first row for unsorted cards and the others for separate stacks.</p>
       <div id="counts"></div>
-      <div class="total" aria-live="polite"><strong id="number">0 cards</strong><span id="estimate">Quote on review</span></div>
+      <div class="total" aria-live="polite"><strong id="number">0 cards</strong><span id="estimate">Estimate $0.00</span></div>
+      <p><small>Estimates assume English, near-mint cards and exclude shipping. Rates are provisional. I’ll confirm the offer after reviewing your request.</small></p>
     </div>
     <div class="panel">
       <span class="label">02 / Lot details</span><h2>About the collection</h2>
-      <label>Language<input name="language" required maxlength="60" placeholder="English, Japanese or mixed"></label>
+      <label>Language<select name="language" required><option value="">Choose language</option><option>English</option><option>Japanese</option><option>Mixed</option><option>Other</option></select></label>
       <label>Condition<select name="condition" required><option value="">Choose condition</option><option>Near mint</option><option>Lightly played</option><option>Played or damaged</option><option>Mixed or unsure</option></select></label>
       <label>Shipping from<input name="region" required maxlength="70" placeholder="State or region and country only"></label>
       <label>Asking price in USD (optional)<input type="number" name="asking" min="0" max="1000000" step=".01" placeholder="Open to offers"></label>
@@ -49,7 +50,7 @@
     <a class="gold" id="draft">Open email draft ↗</a> <button id="copy">Copy request</button>
   </div>
 </main>
-<script src="bulk.js"></script>
+<script src="bulk.js?v=2"></script>
   <div id="socials">
     <span class="label">Socials &amp; shops</span>
     <h2>Find ThePalCafe</h2>

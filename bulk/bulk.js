@@ -1,9 +1,9 @@
 // USD cents per 1,000 cards. Null requires individual review.
 const categories = [
-  ['Mixed or unsorted', null],
-  ['Commons & uncommons', null],
-  ['Rares (R)', null],
-  ['Double rares (RR)', null],
+  ['Mixed or unsorted', 300],
+  ['Commons & uncommons', 500],
+  ['Rares (R)', 1500],
+  ['Double rares (RR)', 7500],
   ['Trial deck cards', null],
   ['SR, promos & other special cards', null]
 ];
@@ -14,7 +14,12 @@ const copy=document.querySelector('#copy');
 const draft=document.querySelector('#draft');
 const counts=categories.map(([name,rate])=>{
   const label=document.createElement('label');
-  label.textContent=name+(rate===null?'':' · $'+(rate/100).toFixed(2)+' per 1,000');
+  const title=document.createElement('span');
+  title.textContent=name;
+  const subtitle=document.createElement('small');
+  subtitle.textContent=rate===null?'Manual review':'$'+(rate/100).toFixed(2)+' per 1,000';
+  title.append(document.createElement('br'),subtitle);
+  label.append(title);
   const field=document.createElement('input');
   field.type='number'; field.min=0; field.max=999999; field.step=1;
   field.placeholder='0'; field.inputMode='numeric';
@@ -37,8 +42,16 @@ function calculate(){
     else amount+=n*rate;
   });
   const title=total.toLocaleString('en-US')+(total===1?' card':' cards');
-  const eligible=form.elements.language.value.trim().toLowerCase()==='english' && form.elements.condition.value==='Near mint';
-  const estimate=eligible && amount ? 'Estimate $'+(Math.round(amount/1000)/100).toFixed(2)+(manual?' + '+manual+' for review':'') : 'Quote on review';
+  const {language,condition}=form.elements;
+  const eligible=(!language.value || language.value==='English') &&
+    (!condition.value || condition.value==='Near mint');
+  let estimate='Estimate $0.00';
+  if (counts.some(field=>!field.validity.valid)) estimate='Check quantities';
+  else if (total && (!eligible || manual===total)) estimate='Quote on review';
+  else if (total) {
+    estimate=amount<500?'Estimate under $0.01':'Estimate $'+(Math.round(amount/1000)/100).toFixed(2);
+    if(manual) estimate+=' + '+manual.toLocaleString('en-US')+' for review';
+  }
   document.querySelector('#number').textContent=title;
   document.querySelector('#estimate').textContent=estimate;
   return {title,estimate,total,rows};
@@ -48,7 +61,7 @@ function refresh(){
   copy.textContent='Copy request';
 }
 form.oninput=calculate;
-form.onreset=()=>queueMicrotask(calculate);
+form.onreset=()=>setTimeout(calculate,0);
 form.onsubmit=e=>{
   e.preventDefault();
   const {title,estimate,total,rows}=calculate();
